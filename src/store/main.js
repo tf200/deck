@@ -47,6 +47,8 @@ export default function storeFactory() {
 		strict: debug,
 		state: {
 			isFullApp: true,
+			// 'inzicht' only when projectcreatoraio's new layout embeds the board.
+			cardFace: 'default',
 			config: loadState('deck', 'config', {}),
 			showArchived: false,
 			navShown: localStorage.getItem('deck.navShown') === null || localStorage.getItem('deck.navShown') === 'true',
@@ -150,6 +152,9 @@ export default function storeFactory() {
 		mutations: {
 			setFullApp(state, isFullApp) {
 				Vue.set(state, 'isFullApp', isFullApp)
+			},
+			setCardFace(state, cardFace) {
+				Vue.set(state, 'cardFace', cardFace === 'inzicht' ? 'inzicht' : 'default')
 			},
 			setHasCardSaveError(state, hasCardSaveError) {
 				Vue.set(state, 'hasCardSaveError', hasCardSaveError)

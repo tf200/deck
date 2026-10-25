@@ -35,6 +35,14 @@
 			@click="changeCardDoneStatus()">
 			{{ card.done ? t('deck', 'Mark as not done') : t('deck', 'Mark as done') }}
 		</NcActionButton>
+		<NcActionButton v-if="inzichtFace && canEdit && blockerLabel && canMoveCard"
+			:close-after-click="true"
+			@click="toggleBlocker">
+			<template #icon>
+				<AlertIcon :size="20" decorative />
+			</template>
+			{{ isBlocked ? t('deck', 'Remove {label}', { label: blockerLabel.title }) : t('deck', 'Mark as {label}', { label: blockerLabel.title }) }}
+		</NcActionButton>
 		<NcActionButton v-for="action in cardActions"
 			:key="action.label"
 			:close-after-click="true"
@@ -59,6 +67,7 @@
 <script>
 import { NcActionButton } from '@nextcloud/vue'
 import { mapGetters, mapState } from 'vuex'
+import AlertIcon from 'vue-material-design-icons/AlertOutline.vue'
 import ArchiveIcon from 'vue-material-design-icons/ArchiveOutline.vue'
 import CardBulletedIcon from 'vue-material-design-icons/CardBulletedOutline.vue'
 import PencilIcon from 'vue-material-design-icons/PencilOutline.vue'
@@ -68,11 +77,13 @@ import { showUndo } from '@nextcloud/dialogs'
 
 import '@nextcloud/dialogs/style.css'
 import { useActionsStore } from '../../stores/actions.js'
-import { boardUsesStackCompletion, canVerifyCard, isCombiProjectBoard } from '../../utils/cardCapabilities.js'
+import { boardUsesStackCompletion, canVerifyCard, hasCardMoveCapability, isCombiProjectBoard } from '../../utils/cardCapabilities.js'
+import { blockerLabelOf, isBlockerLabel } from '../../utils/blockerLabel.js'
+import { showError } from '../../helpers/errors.js'
 
 export default {
 	name: 'CardMenuEntries',
-	components: { NcActionButton, ArchiveIcon, CardBulletedIcon, PencilIcon },
+	components: { NcActionButton, AlertIcon, ArchiveIcon, CardBulletedIcon, PencilIcon },
 	props: {
 		card: {
 			type: Object,
@@ -100,12 +111,24 @@ export default {
 		...mapState({
 			showArchived: state => state.showArchived,
 			currentBoard: state => state.currentBoard,
+			inzichtFace: state => state.cardFace === 'inzicht',
 		}),
+		// The board's "Blokkade" label, which may be set even on Combi cards.
+		blockerLabel() {
+			return blockerLabelOf(this.boardById(this.boardId)) ?? blockerLabelOf(this.currentBoard)
+		},
+		isBlocked() {
+			return (this.card.labels || []).some(isBlockerLabel)
+		},
 		canEdit() {
 			return !this.card.archived
 		},
 		canVerify() {
 			return canVerifyCard(this.card)
+		},
+		// Who may move the card may also mark it as Blokkade (CardService::assertLabelsCanBeChanged).
+		canMoveCard() {
+			return hasCardMoveCapability(this.card)
 		},
 		isInDoneColumn() {
 			return this.stackById(this.card.stackId)?.isDoneColumn === true
@@ -132,7 +155,8 @@ export default {
 			return this.card.assignedUsers.find((item) => (item.type === 0 || item.type === 6) && item.participant.uid === getCurrentUser()?.uid)
 		},
 		boardId() {
-			return this.card?.boardId ? this.card.boardId : Number(this.$route.params.id)
+			// Embedded boards have no router and their cards no boardId: use the board on screen.
+			return this.card?.boardId ? this.card.boardId : Number(this.$route?.params.id ?? this.currentBoard?.id)
 		},
 		cardRichObject() {
 			return {
@@ -145,6 +169,21 @@ export default {
 		},
 	},
 	methods: {
+		async toggleBlocker() {
+			const label = this.blockerLabel
+			const card = { ...this.card }
+			try {
+				if (this.isBlocked) {
+					card.labels = card.labels.filter(item => !isBlockerLabel(item))
+					await this.$store.dispatch('removeLabel', { card, labelId: label.id })
+				} else {
+					card.labels = [...card.labels, label]
+					await this.$store.dispatch('addLabel', { card, labelId: label.id })
+				}
+			} catch (e) {
+				showError(e)
+			}
+		},
 		openCard() {
 			const boardId = this.card?.boardId ? this.card.boardId : this.$route?.params.id ?? this.currentBoard.id
 
@@ -164,7 +203,7 @@ export default {
 			this.$store.dispatch('deleteCard', this.card)
 			const undoCard = { ...this.card, deletedAt: 0 }
 			showUndo(t('deck', 'Card deleted'), () => this.$store.dispatch('cardUndoDelete', undoCard))
-			if (this.$router.currentRoute.name === 'card') {
+			if (this.$router?.currentRoute.name === 'card') {
 				this.$router.push({ name: 'board' })
 			}
 		},

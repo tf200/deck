@@ -52,12 +52,15 @@ const EmbeddedBoardWrapper = {
 }
 
 window.OCA.Deck.EmbeddedTasks = {
-	mount({ el, boardId }) {
+	// cardFace: 'inzicht' draws the cards the way projectcreatoraio's new layout
+	// asks for; left out, the cards look as they do everywhere else.
+	mount({ el, boardId, cardFace }) {
 		const pinia = createPinia()
 		const store = storeFactory()
 
 		// Set full app to false so that the sidebar/navigation acts properly in embedded contexts
 		store.commit('setFullApp', false)
+		store.commit('setCardFace', cardFace)
 
 		// Create wrapper container to avoid replacing el (which keeps classes like .deck-board__mount)
 		const mountEl = document.createElement('div')

@@ -16,6 +16,7 @@ use OCA\Deck\Db\BoardMapper;
 use OCA\Deck\Db\Card;
 use OCA\Deck\Db\CardMapper;
 use OCA\Deck\Db\ChangeHelper;
+use OCA\Deck\Db\Label;
 use OCA\Deck\Db\LabelMapper;
 use OCA\Deck\Db\StackMapper;
 use OCA\Deck\Event\CardCreatedEvent;
@@ -733,10 +734,10 @@ class CardService {
 		if ($card->getArchived()) {
 			throw new StatusException('Operation not allowed. This card is archived.');
 		}
-		if (!$systemManaged) {
-			$this->assertLabelsCanBeChanged($card);
-		}
 		$label = $this->labelMapper->find($labelId);
+		if (!$systemManaged) {
+			$this->assertLabelsCanBeChanged($card, $label);
+		}
 		if ($label->getBoardId() !== $this->cardMapper->findBoardId($card->getId())) {
 			throw new StatusException('Operation not allowed. Label does not exist.');
 		}
@@ -768,8 +769,8 @@ class CardService {
 		if ($card->getArchived()) {
 			throw new StatusException('Operation not allowed. This card is archived.');
 		}
-		$this->assertLabelsCanBeChanged($card);
 		$label = $this->labelMapper->find($labelId);
+		$this->assertLabelsCanBeChanged($card, $label);
 		$this->cardMapper->removeLabel($cardId, $labelId);
 		$this->changeHelper->cardChanged($cardId);
 		$this->activityManager->triggerEvent(ActivityManager::DECK_OBJECT_CARD, $card, ActivityManager::SUBJECT_LABEL_UNASSING, ['label' => $label]);
@@ -778,10 +779,25 @@ class CardService {
 		return $card;
 	}
 
-	private function assertLabelsCanBeChanged(Card $card): void {
-		if ($this->cardAccessPolicyIntegration->isCombiProjectCard($card)) {
-			throw new NoPermissionException('Tags cannot be changed on cards in a Combi project.');
+	/** Titles of the label people put on a stuck card (see src/utils/blockerLabel.js). */
+	private const BLOCKER_LABEL_TITLES = ['blokkade', 'blocker'];
+
+	/**
+	 * Combi cards keep the labels they were set up with. The one exception is
+	 * the Blokkade label, which anyone who may move the card can put on or take
+	 * off, so a stuck card can be flagged.
+	 */
+	private function assertLabelsCanBeChanged(Card $card, Label $label): void {
+		if (!$this->cardAccessPolicyIntegration->isCombiProjectCard($card)) {
+			return;
 		}
+		if (in_array(mb_strtolower(trim((string)$label->getTitle())), self::BLOCKER_LABEL_TITLES, true)) {
+			if ($this->cardAccessPolicyIntegration->getCapabilities($card, $this->userId)['canMove'] ?? false) {
+				return;
+			}
+			throw new NoPermissionException('Only people who may move this card can mark it as blocked.');
+		}
+		throw new NoPermissionException('Tags cannot be changed on cards in a Combi project.');
 	}
 
 	public function getCardUrl(int $cardId): string {

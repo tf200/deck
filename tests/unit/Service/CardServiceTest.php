@@ -714,13 +714,50 @@ class CardServiceTest extends TestCase {
 	public function testAssignLabelRejectedForCombiProjectCard(): void {
 		$card = new Card();
 		$card->setId(123);
+		$label = new Label();
+		$label->setTitle('Later');
+		$label->setBoardId(1);
 		$this->cardMapper->method('find')->with(123)->willReturn($card);
 		$this->cardAccessPolicyIntegration->expects($this->once())
 			->method('isCombiProjectCard')
 			->with($card)
 			->willReturn(true);
 		$this->cardMapper->expects($this->never())->method('assignLabel');
-		$this->labelMapper->expects($this->never())->method('find');
+		$this->labelMapper->method('find')->willReturn($label);
+
+		$this->expectException(NoPermissionException::class);
+		$this->cardService->assignLabel(123, 999);
+	}
+
+	public function testBlockerLabelMayBeSetOnCombiCardByWhoMayMoveIt(): void {
+		$card = new Card();
+		$card->setArchived(false);
+		$card->setId(123);
+		$label = new Label();
+		$label->setTitle('Blokkade');
+		$label->setBoardId(1);
+		$this->cardMapper->method('find')->with(123)->willReturn($card);
+		$this->cardMapper->method('findBoardId')->willReturn(1);
+		$this->labelMapper->method('find')->willReturn($label);
+		$this->cardAccessPolicyIntegration->method('isCombiProjectCard')->willReturn(true);
+		$this->capabilities = ['canMove' => true, 'canSign' => false, 'canVerify' => false];
+		$this->cardMapper->expects($this->once())->method('assignLabel')->with(123, 999);
+
+		$this->cardService->assignLabel(123, 999);
+	}
+
+	public function testBlockerLabelIsRefusedOnCombiCardForWhoMayNotMoveIt(): void {
+		$card = new Card();
+		$card->setArchived(false);
+		$card->setId(123);
+		$label = new Label();
+		$label->setTitle(' blocker ');
+		$label->setBoardId(1);
+		$this->cardMapper->method('find')->with(123)->willReturn($card);
+		$this->labelMapper->method('find')->willReturn($label);
+		$this->cardAccessPolicyIntegration->method('isCombiProjectCard')->willReturn(true);
+		$this->capabilities = ['canMove' => false, 'canSign' => false, 'canVerify' => false];
+		$this->cardMapper->expects($this->never())->method('assignLabel');
 
 		$this->expectException(NoPermissionException::class);
 		$this->cardService->assignLabel(123, 999);
@@ -782,15 +819,32 @@ class CardServiceTest extends TestCase {
 	public function testRemoveLabelRejectedForCombiProjectCard(): void {
 		$card = new Card();
 		$card->setId(123);
+		$label = new Label();
+		$label->setTitle('Kritieke Processtap');
 		$this->cardMapper->method('find')->with(123)->willReturn($card);
 		$this->cardAccessPolicyIntegration->expects($this->once())
 			->method('isCombiProjectCard')
 			->with($card)
 			->willReturn(true);
 		$this->cardMapper->expects($this->never())->method('removeLabel');
-		$this->labelMapper->expects($this->never())->method('find');
+		$this->labelMapper->method('find')->willReturn($label);
 
 		$this->expectException(NoPermissionException::class);
+		$this->cardService->removeLabel(123, 999);
+	}
+
+	public function testBlockerLabelMayBeRemovedFromCombiCardByWhoMayMoveIt(): void {
+		$card = new Card();
+		$card->setArchived(false);
+		$card->setId(123);
+		$label = new Label();
+		$label->setTitle('Blokkade');
+		$this->cardMapper->method('find')->with(123)->willReturn($card);
+		$this->labelMapper->method('find')->willReturn($label);
+		$this->cardAccessPolicyIntegration->method('isCombiProjectCard')->willReturn(true);
+		$this->capabilities = ['canMove' => true, 'canSign' => false, 'canVerify' => false];
+		$this->cardMapper->expects($this->once())->method('removeLabel')->with(123, 999);
+
 		$this->cardService->removeLabel(123, 999);
 	}
 

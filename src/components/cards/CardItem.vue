@@ -6,7 +6,7 @@
 <template>
 	<AttachmentDragAndDrop v-if="card" :card-id="card.id" class="drop-upload--card">
 		<div :ref="`card${card.id}`"
-			:class="{'compact': compactMode, 'current-card': currentCard, 'no-labels': !hasLabels, 'card__editable': canEdit && !isCombiBoard, 'card__archived': card.archived, 'card__highlight': highlight}"
+			:class="{'compact': compactMode && !inzichtFace, 'card--inzicht': inzichtFace, 'current-card': currentCard, 'no-labels': !hasLabels, 'card__editable': canEdit && !isCombiBoard, 'card__archived': card.archived, 'card__highlight': highlight}"
 			:style="{backgroundColor: color}"
 			tag="div"
 			:tabindex="0"
@@ -14,66 +14,99 @@
 			@click="openCard"
 			@keyup.self="handleCardKeyboardShortcut"
 			@mouseenter="focus(card.id)">
-			<div v-if="standalone" class="card-related">
-				<div :style="{backgroundColor: '#' + board.color}" class="board-bullet" dir="auto" />
-				{{ board.title }} » {{ stack.title }}
-			</div>
-			<CardCover v-if="showCardCover" :card-id="card.id" />
-			<div class="card-upper">
-				<h4 v-if="editingTitle === 0" key="title-view" dir="auto">
-					<span contenteditable="false">{{ displayTitle }}</span>
-				</h4>
-				<h4 v-if="editingTitle >= 1"
-					key="title-edit"
-					dir="auto"
-					class="editable dragDisabled"
-					:aria-label="t('deck', 'Edit card title')">
-					<span ref="titleContentEditable"
-						tabindex="0"
-						contenteditable="true"
-						role="textbox"
-						@focus="onTitleFocus"
-						@blur="onTitleBlur"
-						@click.stop
-						@keyup.esc="onTitleBlur"
-						@keyup.enter="onTitleBlur"
-						@keyup.stop>{{ card.title }}</span>
-				</h4>
+			<CardFaceInzicht v-if="inzichtFace"
+				:card="card"
+				@label="applyLabelFilter"
+				@comments="openComments">
+				<template #title>
+					<h4 v-if="editingTitle === 0" key="title-view" dir="auto">
+						<span contenteditable="false">{{ displayTitle }}</span>
+					</h4>
+					<h4 v-if="editingTitle >= 1"
+						key="title-edit"
+						dir="auto"
+						class="editable dragDisabled"
+						:aria-label="t('deck', 'Edit card title')">
+						<span ref="titleContentEditable"
+							tabindex="0"
+							contenteditable="true"
+							role="textbox"
+							@focus="onTitleFocus"
+							@blur="onTitleBlur"
+							@click.stop
+							@keyup.esc="onTitleBlur"
+							@keyup.enter="onTitleBlur"
+							@keyup.stop>{{ card.title }}</span>
+					</h4>
+				</template>
+				<template #menu>
+					<CardMenu :card="card"
+						class="card-face-inzicht__menu"
+						@edit-title="triggerEditTitle" />
+				</template>
+			</CardFaceInzicht>
+			<template v-else>
+				<div v-if="standalone" class="card-related">
+					<div :style="{backgroundColor: '#' + board.color}" class="board-bullet" dir="auto" />
+					{{ board.title }} » {{ stack.title }}
+				</div>
+				<CardCover v-if="showCardCover" :card-id="card.id" />
+				<div class="card-upper">
+					<h4 v-if="editingTitle === 0" key="title-view" dir="auto">
+						<span contenteditable="false">{{ displayTitle }}</span>
+					</h4>
+					<h4 v-if="editingTitle >= 1"
+						key="title-edit"
+						dir="auto"
+						class="editable dragDisabled"
+						:aria-label="t('deck', 'Edit card title')">
+						<span ref="titleContentEditable"
+							tabindex="0"
+							contenteditable="true"
+							role="textbox"
+							@focus="onTitleFocus"
+							@blur="onTitleBlur"
+							@click.stop
+							@keyup.esc="onTitleBlur"
+							@keyup.enter="onTitleBlur"
+							@keyup.stop>{{ card.title }}</span>
+					</h4>
 
-				<DueDate v-if="compactMode" :card="card" />
-				<CardMenu v-if="showMenuAtTitle"
-					:card="card"
-					class="right card-menu"
-					@edit-title="triggerEditTitle" />
-			</div>
+					<DueDate v-if="compactMode" :card="card" />
+					<CardMenu v-if="showMenuAtTitle"
+						:card="card"
+						class="right card-menu"
+						@edit-title="triggerEditTitle" />
+				</div>
 
-			<div v-if="hasLabels" class="card-labels">
-				<transition-group v-if="card.labels && card.labels.length"
-					name="zoom"
-					tag="ul"
-					class="labels"
-					@click.stop="openCard">
-					<li v-for="label in labelsSorted" :key="label?.id ?? label?.title" :style="labelStyle(label)">
-						<span @click.stop="applyLabelFilter(label)">{{ label.title }}</span>
-					</li>
-				</transition-group>
-				<CardMenu v-if="showMenuAtLabels"
-					:card="card"
-					class="right"
-					@edit-title="triggerEditTitle" />
-			</div>
-
-			<div v-if="hasBadges"
-				v-show="!compactMode"
-				class="card-controls compact-item"
-				@click="openCard">
-				<CardBadges :card="card" :hide-assignees="isCombiBoard">
-					<CardMenu v-if="showMenuAtBadges"
+				<div v-if="hasLabels" class="card-labels">
+					<transition-group v-if="card.labels && card.labels.length"
+						name="zoom"
+						tag="ul"
+						class="labels"
+						@click.stop="openCard">
+						<li v-for="label in labelsSorted" :key="label?.id ?? label?.title" :style="labelStyle(label)">
+							<span @click.stop="applyLabelFilter(label)">{{ label.title }}</span>
+						</li>
+					</transition-group>
+					<CardMenu v-if="showMenuAtLabels"
 						:card="card"
 						class="right"
 						@edit-title="triggerEditTitle" />
-				</CardBadges>
-			</div>
+				</div>
+
+				<div v-if="hasBadges"
+					v-show="!compactMode"
+					class="card-controls compact-item"
+					@click="openCard">
+					<CardBadges :card="card" :hide-assignees="isCombiBoard">
+						<CardMenu v-if="showMenuAtBadges"
+							:card="card"
+							class="right"
+							@edit-title="triggerEditTitle" />
+					</CardBadges>
+				</div>
+			</template>
 		</div>
 	</AttachmentDragAndDrop>
 </template>
@@ -87,6 +120,7 @@ import labelStyle from '../../mixins/labelStyle.js'
 import AttachmentDragAndDrop from '../AttachmentDragAndDrop.vue'
 import CardMenu from './CardMenu.vue'
 import CardCover from './CardCover.vue'
+import CardFaceInzicht from './CardFaceInzicht.vue'
 import DueDate from './badges/DueDate.vue'
 import { getCurrentUser } from '@nextcloud/auth'
 import { showError } from '../../helpers/errors.js'
@@ -100,7 +134,7 @@ const TITLE_EDITING_STATE = {
 
 export default {
 	name: 'CardItem',
-	components: { CardBadges, AttachmentDragAndDrop, CardMenu, CardCover, DueDate },
+	components: { CardBadges, AttachmentDragAndDrop, CardMenu, CardCover, CardFaceInzicht, DueDate },
 	directives: {
 		ClickOutside,
 	},
@@ -136,6 +170,8 @@ export default {
 			currentBoard: state => state.currentBoard,
 			showCardCover: state => state.showCardCover,
 			shortcutLock: state => state.shortcutLock,
+			// projectcreatoraio's new layout draws its own card face (CardFaceInzicht).
+			inzichtFace: state => state.cardFace === 'inzicht',
 		}),
 		...mapGetters([
 			'isArchived',
@@ -215,6 +251,15 @@ export default {
 		},
 	},
 	methods: {
+		openComments() {
+			const boardId = this.card && this.card.boardId ? this.card.boardId : (this.$route?.params.id ?? this.currentBoard.id)
+			if (this.$router) {
+				this.$router.push({ name: 'card', params: { id: boardId, cardId: this.card.id, tabId: 'comments' } }).catch(() => {})
+				return
+			}
+			// Embedded boards have no router; the card opens as a click on it does.
+			this.$root.$emit('open-card', this.card.id)
+		},
 		hasSelection() {
 			const selection = window.getSelection()
 			return selection.toString() !== ''
@@ -348,6 +393,17 @@ export default {
 	@mixin dark-card {
 		border: 2px solid var(--color-border-dark);
 		box-shadow: none;
+	}
+
+	.card.card--inzicht {
+		position: relative;
+		padding: 12px;
+
+		.card-face-inzicht__menu {
+			position: absolute;
+			top: 6px;
+			right: 4px;
+		}
 	}
 
 	.card {
