@@ -440,6 +440,10 @@ OC.L10N.register(
     "Save" : "Opslaan",
     "Today" : "Vandaag",
     "Tomorrow" : "Morgen",
-    "No due" : "Geen vervaldatum"
+    "No due" : "Geen vervaldatum",
+    "Mark as {label}" : "Markeren als {label}",
+    "Remove {label}" : "{label} verwijderen",
+    "Waits for {count}" : "Wacht op {count}",
+    "_Waits for %n card that is not done yet_::_Waits for %n cards that are not done yet_" : ["Wacht op %n kaart die nog niet klaar is", "Wacht op %n kaarten die nog niet klaar zijn"]
 },
 "nplurals=2; plural=(n != 1);");
