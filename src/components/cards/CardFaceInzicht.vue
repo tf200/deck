@@ -209,16 +209,19 @@ export default {
 
 	&__row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
+		gap: 4px 8px;
 		min-height: 28px;
 	}
 
 	&__due {
 		display: inline-flex;
+		flex-shrink: 0;
 		align-items: center;
 		gap: 5px;
+		white-space: nowrap;
 		font-size: 12px;
 		font-weight: 600;
 		color: var(--color-main-text);
