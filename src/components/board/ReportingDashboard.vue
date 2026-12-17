@@ -103,7 +103,7 @@
 						<div class="reporting-dashboard__kpi-details">
 							<div class="reporting-dashboard__open-tasks-split">
 								<div class="reporting-dashboard__split-important">
-									<span class="reporting-dashboard__kpi-label important-label">Kritieke Processtap</span>
+									<span class="reporting-dashboard__kpi-label important-label">Kritieke processtap</span>
 									<span class="reporting-dashboard__kpi-subvalue important-value">{{ openImportantCount }} / {{ totalImportantCount }}</span>
 								</div>
 								<div class="reporting-dashboard__split-divider" />
@@ -329,7 +329,8 @@ export default {
 		},
 		isImportant(card) {
 			if (!card.labels || !Array.isArray(card.labels)) return false
-			return card.labels.some(l => l.title === 'Kritieke Processtap')
+			// The critical-step label; "Kritieke Processtap" is its former spelling.
+			return card.labels.some(l => ['kritieke processtap', 'belangrijk'].includes(String(l.title || '').trim().toLowerCase()))
 		},
 	},
 }
